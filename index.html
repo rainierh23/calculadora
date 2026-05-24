@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  .calculator {
+    background: #1c1c1e;
+    border-radius: 24px;
+    padding: 24px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    width: 340px;
+  }
+
+  .display {
+    background: #2c2c2e;
+    border-radius: 16px;
+    padding: 24px 20px;
+    margin-bottom: 20px;
+    text-align: right;
+    min-height: 100px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  .history {
+    color: #8e8e93;
+    font-size: 18px;
+    min-height: 22px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .current {
+    color: #ffffff;
+    font-size: 44px;
+    font-weight: 300;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+
+  button {
+    height: 64px;
+    border: none;
+    border-radius: 50%;
+    font-size: 24px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: filter 0.15s, transform 0.05s;
+    color: #fff;
+    background: #505050;
+  }
+
+  button:hover { filter: brightness(1.15); }
+  button:active { transform: scale(0.96); }
+
+  .function { background: #a5a5a5; color: #000; }
+  .operator { background: #ff9500; }
+  .zero { grid-column: span 2; border-radius: 32px; }
+</style>
+</head>
+<body>
+  <div class="calculator">
+    <div class="display">
+      <div class="history" id="history"></div>
+      <div class="current" id="current">0</div>
+    </div>
+    <div class="buttons">
+      <button class="function" data-action="clear">AC</button>
+      <button class="function" data-action="sign">+/-</button>
+      <button class="function" data-action="percent">%</button>
+      <button class="operator" data-op="/">÷</button>
+
+      <button data-num="7">7</button>
+      <button data-num="8">8</button>
+      <button data-num="9">9</button>
+      <button class="operator" data-op="*">×</button>
+
+      <button data-num="4">4</button>
+      <button data-num="5">5</button>
+      <button data-num="6">6</button>
+      <button class="operator" data-op="-">−</button>
+
+      <button data-num="1">1</button>
+      <button data-num="2">2</button>
+      <button data-num="3">3</button>
+      <button class="operator" data-op="+">+</button>
+
+      <button class="zero" data-num="0">0</button>
+      <button data-action="decimal">.</button>
+      <button class="operator" data-action="equals">=</button>
+    </div>
+  </div>
+
+<script>
+  const currentEl = document.getElementById('current');
+  const historyEl = document.getElementById('history');
+
+  let current = '0';
+  let previous = null;
+  let operator = null;
+  let waitingForNew = false;
+
+  const opSymbol = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+
+  function format(value) {
+    if (!isFinite(value)) return 'Error';
+    const str = Number(value).toPrecision(12);
+    return parseFloat(str).toString();
+  }
+
+  function updateDisplay() {
+    currentEl.textContent = current;
+    historyEl.textContent = previous !== null && operator
+      ? `${format(previous)} ${opSymbol[operator]}`
+      : '';
+  }
+
+  function inputNumber(n) {
+    if (waitingForNew) { current = n; waitingForNew = false; }
+    else current = current === '0' ? n : current + n;
+  }
+
+  function inputDecimal() {
+    if (waitingForNew) { current = '0.'; waitingForNew = false; return; }
+    if (!current.includes('.')) current += '.';
+  }
+
+  function compute(a, b, op) {
+    switch (op) {
+      case '+': return a + b;
+      case '-': return a - b;
+      case '*': return a * b;
+      case '/': return b === 0 ? NaN : a / b;
+    }
+  }
+
+  function setOperator(op) {
+    const value = parseFloat(current);
+    if (operator && !waitingForNew) {
+      const result = compute(previous, value, operator);
+      current = format(result);
+      previous = result;
+    } else {
+      previous = value;
+    }
+    operator = op;
+    waitingForNew = true;
+  }
+
+  function equals() {
+    if (operator === null || waitingForNew) return;
+    const result = compute(previous, parseFloat(current), operator);
+    historyEl.textContent = `${format(previous)} ${opSymbol[operator]} ${current} =`;
+    current = format(result);
+    previous = null;
+    operator = null;
+    waitingForNew = true;
+    currentEl.textContent = current;
+    return;
+  }
+
+  function clearAll() {
+    current = '0'; previous = null; operator = null; waitingForNew = false;
+  }
+
+  function toggleSign() {
+    current = current.startsWith('-') ? current.slice(1) : (current === '0' ? '0' : '-' + current);
+  }
+
+  function percent() {
+    current = format(parseFloat(current) / 100);
+  }
+
+  document.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.num !== undefined) inputNumber(btn.dataset.num);
+      else if (btn.dataset.op) setOperator(btn.dataset.op);
+      else if (btn.dataset.action === 'decimal') inputDecimal();
+      else if (btn.dataset.action === 'equals') { equals(); return; }
+      else if (btn.dataset.action === 'clear') clearAll();
+      else if (btn.dataset.action === 'sign') toggleSign();
+      else if (btn.dataset.action === 'percent') percent();
+      updateDisplay();
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (/^[0-9]$/.test(e.key)) inputNumber(e.key);
+    else if (['+', '-', '*', '/'].includes(e.key)) setOperator(e.key);
+    else if (e.key === '.' || e.key === ',') inputDecimal();
+    else if (e.key === 'Enter' || e.key === '=') { equals(); return; }
+    else if (e.key === 'Escape') clearAll();
+    else if (e.key === 'Backspace') {
+      current = current.length > 1 ? current.slice(0, -1) : '0';
+    } else return;
+    updateDisplay();
+  });
+
+  updateDisplay();
+</script>
+</body>
+</html>
